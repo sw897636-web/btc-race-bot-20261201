@@ -39,10 +39,10 @@ rather than a signal to be right about.
 
 ## Local grade (dev window, `grade-local`, Node 22)
 
-- Net PnL: **+$16.01 USDC**
+- Net PnL: **+$15.214585 USDC**
 - Trades: **127** (worst 4-hour slice 20; the race window itself, a fresh
   start, carries 27: 9 build buys + 9 sells + 9 rebuys)
-- Max drawdown: **3.53%**
+- Max drawdown: **3.58%**
 - Determinism: two runs, byte-identical action logs
 
 ## Run

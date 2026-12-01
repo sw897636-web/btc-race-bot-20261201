@@ -22,9 +22,9 @@
 //
 // Costs: a $110 round trip pays about 15 bps (4 bps fee + 2 bps slippage + about
 // 1.5 bps of price impact per leg), against a drift capture of about 48 bps per
-// 4-hour window on a fully invested $1,000. Local grade on dev: +$16.01 net PnL,
+// 4-hour window on a fully invested $1,000. Local grade on dev: +$15.214585 USDC net PnL,
 // 127 trades, worst 4-hour slice 20 trades (the race window itself, a fresh
-// start, carries 27: 9 build buys + 9 sells + 9 rebuys), max drawdown 3.53%.
+// start, carries 27: 9 build buys + 9 sells + 9 rebuys), max drawdown 3.58%.
 //
 // Determinism: every decision is a function of the bars, fills and account the
 // harness has sent, plus fixed constants. No clock, no environment, no
