@@ -15,9 +15,10 @@
 // latest close is at least the $100 minimum notional is sold, and it is rebought
 // one bar after the sale fills, for the sold rung's cost (capped by the cash on
 // hand). A $110 rung needs a 9% drop to fall under the $100 sell floor, far
-// outside the dev window's worst 4-hour drop, and a rejected fill is simply
-// retried: the rotation schedule is set from the bar an order is decided on, so
-// a rejection delays a rung by one rotation, never stalls the ladder.
+// outside the dev window's worst 4-hour drop. A rejected fill is retried on
+// the next bar (up to 3 attempts for a refused rotation sell), so one
+// rejection costs a bar, not a rotation, and the ladder never stalls: the
+// rotation schedule is set from the bar an order is decided on.
 //
 // Costs: a $110 round trip pays about 15 bps (4 bps fee + 2 bps slippage + about
 // 1.5 bps of price impact per leg), against a drift capture of about 48 bps per
@@ -122,6 +123,13 @@ let rebuySent = false;
 let rebuyClientId = '';
 let rebuyEarliestSeq = -1;
 let rebuyNotional = 0n;
+// A rotation sell the market refused (usually max_slippage on a gap): retry it
+// on the next bar instead of waiting for the next rotation slot, so one
+// rejection costs a bar, not a rotation. At most 3 attempts, then the normal
+// schedule resumes and the rung is retried at the next slot.
+let retryRung: Rung | null = null;
+let retrySeq = -1;
+let retryAttempts = 0;
 const sellRungByClient = new Map<string, Rung>();
 let orderCounter = 0;
 
@@ -155,7 +163,20 @@ function applyFills(fills: FillMsg[]): void {
     } else {
       const rung = sellRungByClient.get(f.client_id);
       sellRungByClient.delete(f.client_id);
-      if (f.status !== 'filled' || rung === undefined) continue;
+      if (rung === undefined) continue;
+      if (f.status !== 'filled') {
+        if (retryAttempts < 3) {
+          retryRung = rung;
+          retrySeq = seq + 1;
+          retryAttempts += 1;
+        } else {
+          retryRung = null;
+          retryAttempts = 0;
+        }
+        continue;
+      }
+      retryRung = null;
+      retryAttempts = 0;
       const at = rungs.indexOf(rung);
       if (at >= 0) rungs.splice(at, 1);
       rebuyDue = true;
@@ -192,6 +213,17 @@ function decideOrders(): OrderOut[] {
     }
   }
   if (rebuyDue) return [];
+  if (retryRung !== null && seq >= retrySeq) {
+    if (valueOf(retryRung.qty, latestClose) < minNotional) {
+      retryRung = null;
+      retryAttempts = 0;
+      nextRotateSeq = seq + 1;
+    } else {
+      const id = nextClientId('s');
+      sellRungByClient.set(id, retryRung);
+      return [{ side: 'sell', client_id: id, symbol: SYMBOL, qty: retryRung.qty.toString(), max_slippage_bps: MAX_SLIPPAGE_BPS }];
+    }
+  }
   if (seq >= nextRotateSeq && rungs.length > 0) {
     // Sell the oldest rung whose value at the latest close still clears the
     // minimum notional; an underwater rung never blocks the rotation.

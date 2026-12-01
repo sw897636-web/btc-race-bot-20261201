@@ -29,9 +29,9 @@ rather than a signal to be right about.
   the $100 minimum notional is sold, and it is rebought one bar after the sale
   fills, for the sold rung's cost (capped by the cash on hand).
 - A $110 rung needs a 9% drop to fall under the $100 sell floor, far outside
-  the dev window's worst 4-hour drop. A rejected fill is simply retried: the
-  rotation schedule is set from the bar an order is decided on, so a rejection
-  delays a rung by one rotation, never stalls the ladder.
+  the dev window's worst 4-hour drop. A rejected fill is retried on the next
+  bar (up to 3 attempts for a refused rotation sell), so one rejection costs a
+  bar, not a rotation, and the ladder never stalls.
 - All money is integer micro-USDC (`bigint`); every decision is a function of
   the bars, fills and account the harness has sent, plus fixed constants. No
   clock, no environment, no randomness, so two runs on the same data produce
