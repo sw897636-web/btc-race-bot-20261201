@@ -43,6 +43,7 @@ rather than a signal to be right about.
 - Trades: **127** (worst 4-hour slice 20; the race window itself, a fresh
   start, carries 27: 9 build buys + 9 sells + 9 rebuys)
 - Max drawdown: **3.58%**
+- Stress test: at 2x fees, net PnL is still **+$9.157405 USDC**
 - Determinism: two runs, byte-identical action logs
 
 ## Run

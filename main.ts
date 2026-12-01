@@ -130,6 +130,8 @@ let rebuyNotional = 0n;
 let retryRung: Rung | null = null;
 let retrySeq = -1;
 let retryAttempts = 0;
+let retrySent = false;
+let retryClientId = '';
 const sellRungByClient = new Map<string, Rung>();
 let orderCounter = 0;
 
@@ -163,6 +165,14 @@ function applyFills(fills: FillMsg[]): void {
     } else {
       const rung = sellRungByClient.get(f.client_id);
       sellRungByClient.delete(f.client_id);
+      // The retry sell's result (fill or reject) clears the sent-guard, in
+      // every branch below: a rejection that schedules the next retry, a
+      // rejection that gives up, and a fill. No retry is sent while the flag
+      // is still true, so a lagging fill can never cause a duplicate sell.
+      if (f.client_id === retryClientId) {
+        retrySent = false;
+        retryClientId = '';
+      }
       if (rung === undefined) continue;
       if (f.status !== 'filled') {
         if (retryAttempts < 3) {
@@ -213,7 +223,7 @@ function decideOrders(): OrderOut[] {
     }
   }
   if (rebuyDue) return [];
-  if (retryRung !== null && seq >= retrySeq) {
+  if (retryRung !== null && !retrySent && seq >= retrySeq) {
     if (valueOf(retryRung.qty, latestClose) < minNotional) {
       retryRung = null;
       retryAttempts = 0;
@@ -221,6 +231,8 @@ function decideOrders(): OrderOut[] {
     } else {
       const id = nextClientId('s');
       sellRungByClient.set(id, retryRung);
+      retryClientId = id;
+      retrySent = true;
       return [{ side: 'sell', client_id: id, symbol: SYMBOL, qty: retryRung.qty.toString(), max_slippage_bps: MAX_SLIPPAGE_BPS }];
     }
   }
